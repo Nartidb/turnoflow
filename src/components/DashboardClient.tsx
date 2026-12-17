@@ -94,6 +94,40 @@ const PAYMENT_BADGE: Record<string, string> = {
   REFUNDED: "bg-slate-100 text-slate-600 border-slate-200",
 };
 
+const WEEK_DAYS = [
+  { id: 0, letter: "D", short: "Dom", full: "Domingo" },
+  { id: 1, letter: "L", short: "Lun", full: "Lunes" },
+  { id: 2, letter: "M", short: "Mar", full: "Martes" },
+  { id: 3, letter: "X", short: "Mié", full: "Miércoles" },
+  { id: 4, letter: "J", short: "Jue", full: "Jueves" },
+  { id: 5, letter: "V", short: "Vie", full: "Viernes" },
+  { id: 6, letter: "S", short: "Sáb", full: "Sábado" },
+];
+
+function parseWorkDaysString(workDays: string): number[] {
+  return workDays
+    .split(",")
+    .map((v) => Number(v.trim()))
+    .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6)
+    .sort((a, b) => a - b);
+}
+
+function formatWorkDaysSummary(days: number[]): string {
+  if (days.length === 0) return "Sin días seleccionados";
+  if (days.length === 7) return "Todos los días";
+  const key = days.join(",");
+  if (key === "1,2,3,4,5") return "Lun a Vie";
+  if (key === "1,2,3,4,5,6") return "Lun a Sáb";
+  if (key === "0,6") return "Fines de semana";
+
+  const labels = days
+    .map((id) => WEEK_DAYS.find((d) => d.id === id)?.short)
+    .filter(Boolean) as string[];
+
+  if (labels.length === 1) return labels[0];
+  return `${labels.slice(0, -1).join(", ")} y ${labels[labels.length - 1]}`;
+}
+
 export default function DashboardClient({
   initialUser,
   initialServices,
@@ -1338,18 +1372,50 @@ export default function DashboardClient({
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Días laborales (0=Dom … 6=Sáb)
-                  </label>
-                  <input
-                    type="text"
-                    value={settingsForm.workDays}
-                    onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, workDays: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
+                <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                    <span className="text-sm font-medium text-slate-800">
+                      Días laborales
+                    </span>
+                    <span className="text-xs font-medium text-slate-500">
+                      {formatWorkDaysSummary(
+                        parseWorkDaysString(settingsForm.workDays)
+                      )}
+                    </span>
+                  </div>
+                  <div className="mt-3.5 flex items-center justify-between gap-2">
+                    {WEEK_DAYS.map((day) => {
+                      const selectedDays = parseWorkDaysString(
+                        settingsForm.workDays
+                      );
+                      const isActive = selectedDays.includes(day.id);
+                      return (
+                        <button
+                          key={day.id}
+                          type="button"
+                          title={day.full}
+                          aria-label={day.full}
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            const nextDays = isActive
+                              ? selectedDays.filter((d) => d !== day.id)
+                              : [...selectedDays, day.id].sort((a, b) => a - b);
+                            setSettingsForm({
+                              ...settingsForm,
+                              workDays: nextDays.join(","),
+                            });
+                          }}
+                          className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold transition-all cursor-pointer ${
+                            isActive
+                              ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 scale-105"
+                              : "bg-slate-200/80 text-slate-500 hover:bg-slate-300/80 hover:text-slate-700"
+                          }`}
+                        >
+                          {day.letter}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
