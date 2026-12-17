@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   XCircle,
   Trash2,
+  Pencil,
   Search,
   DollarSign,
 } from "lucide-react";
@@ -176,6 +177,13 @@ export default function DashboardClient({
 
   const [showNewClient, setShowNewClient] = useState(false);
   const [clientForm, setClientForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    notes: "",
+  });
+  const [editingClientId, setEditingClientId] = useState<string | null>(null);
+  const [editClientForm, setEditClientForm] = useState({
     name: "",
     email: "",
     phone: "",
@@ -382,10 +390,45 @@ export default function DashboardClient({
     showToast("✅ Cliente agregado");
   }
 
+  function startEditClient(client: ClientItem) {
+    setEditingClientId(client.id);
+    setEditClientForm({
+      name: client.name,
+      email: client.email || "",
+      phone: client.phone || "",
+      notes: client.notes || "",
+    });
+  }
+
+  async function handleUpdateClient(e: React.FormEvent, id: string) {
+    e.preventDefault();
+    const res = await fetch(`/api/clients/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(editClientForm),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(`⚠️ ${data.error || "Error al actualizar cliente"}`);
+      return;
+    }
+    setClients((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, ...data.client } : c))
+    );
+    setAppointments((prev) =>
+      prev.map((a) =>
+        a.clientId === id ? { ...a, client: { ...a.client, ...data.client } } : a
+      )
+    );
+    setEditingClientId(null);
+    showToast("✅ Cliente actualizado");
+  }
+
   async function handleDeleteClient(id: string) {
     const res = await fetch(`/api/clients/${id}`, { method: "DELETE" });
     if (!res.ok) return;
     setClients((prev) => prev.filter((c) => c.id !== id));
+    if (editingClientId === id) setEditingClientId(null);
     showToast("Cliente eliminado");
   }
 
@@ -414,7 +457,7 @@ export default function DashboardClient({
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50 flex flex-col lg:flex-row">
       {/* Sidebar */}
       <aside className="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between shrink-0">
         <div>
@@ -498,9 +541,15 @@ export default function DashboardClient({
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 p-5 lg:p-8 max-w-6xl w-full mx-auto">
+      <main
+        className={`flex-1 min-h-0 p-5 lg:p-8 max-w-6xl w-full mx-auto ${
+          tab === "clients"
+            ? "flex flex-col lg:overflow-hidden"
+            : "lg:overflow-y-auto"
+        }`}
+      >
         {feedback && (
-          <div className="mb-5 rounded-xl border border-slate-200 bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg">
+          <div className="mb-5 shrink-0 rounded-xl border border-slate-200 bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg">
             {feedback}
           </div>
         )}
@@ -1127,8 +1176,8 @@ export default function DashboardClient({
 
         {/* CLIENTS TAB */}
         {tab === "clients" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col gap-5 flex-1 min-h-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
               <div>
                 <h1 className="text-2xl font-bold text-slate-900">Clientes</h1>
                 <p className="text-sm text-slate-600">
@@ -1148,7 +1197,7 @@ export default function DashboardClient({
             {showNewClient && (
               <form
                 onSubmit={handleCreateClient}
-                className="rounded-2xl border border-blue-200 bg-white p-6 shadow-sm space-y-4"
+                className="shrink-0 rounded-2xl border border-blue-200 bg-white p-6 shadow-sm space-y-4"
               >
                 <h3 className="font-bold text-slate-900">Agregar cliente</h3>
                 <div className="grid gap-4 sm:grid-cols-3">
@@ -1208,7 +1257,7 @@ export default function DashboardClient({
               </form>
             )}
 
-            <div className="relative max-w-md">
+            <div className="relative max-w-md shrink-0">
               <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
               <input
                 type="text"
@@ -1219,44 +1268,136 @@ export default function DashboardClient({
               />
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
+            <div className="rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100 overflow-y-auto flex-1 min-h-0 max-h-[65vh] lg:max-h-none">
               {filteredClients.length === 0 ? (
                 <p className="p-8 text-center text-sm text-slate-500">
                   No se encontraron clientes.
                 </p>
               ) : (
-                filteredClients.map((c) => (
-                  <div
-                    key={c.id}
-                    className="p-4 sm:p-5 flex items-center justify-between gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-semibold text-slate-900">{c.name}</p>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {[c.phone, c.email].filter(Boolean).join(" · ") ||
-                          "Sin datos de contacto"}
-                      </p>
-                      {c.notes && (
-                        <p className="text-xs text-slate-600 mt-1 italic">
-                          “{c.notes}”
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                        {c._count?.appointments ?? 0} turnos
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteClient(c.id)}
-                        className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
-                        title="Eliminar cliente"
+                filteredClients.map((c) => {
+                  const isEditing = editingClientId === c.id;
+                  const apptCount = c._count?.appointments ?? 0;
+
+                  if (isEditing) {
+                    return (
+                      <form
+                        key={c.id}
+                        onSubmit={(e) => handleUpdateClient(e, c.id)}
+                        className="p-4 sm:p-5 bg-blue-50/40 space-y-3"
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <input
+                            type="text"
+                            required
+                            placeholder="Nombre completo *"
+                            value={editClientForm.name}
+                            onChange={(e) =>
+                              setEditClientForm({
+                                ...editClientForm,
+                                name: e.target.value,
+                              })
+                            }
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+                          />
+                          <input
+                            type="tel"
+                            placeholder="Teléfono / WhatsApp"
+                            value={editClientForm.phone}
+                            onChange={(e) =>
+                              setEditClientForm({
+                                ...editClientForm,
+                                phone: e.target.value,
+                              })
+                            }
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+                          />
+                          <input
+                            type="email"
+                            placeholder="Email"
+                            value={editClientForm.email}
+                            onChange={(e) =>
+                              setEditClientForm({
+                                ...editClientForm,
+                                email: e.target.value,
+                              })
+                            }
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="Notas privadas (opcional)"
+                          value={editClientForm.notes}
+                          onChange={(e) =>
+                            setEditClientForm({
+                              ...editClientForm,
+                              notes: e.target.value,
+                            })
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingClientId(null)}
+                            className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
+                          >
+                            Guardar cambios
+                          </button>
+                        </div>
+                      </form>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={c.id}
+                      className="p-4 sm:p-5 flex items-center justify-between gap-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900">{c.name}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {[c.phone, c.email].filter(Boolean).join(" · ") ||
+                            "Sin datos de contacto"}
+                        </p>
+                        {c.notes && (
+                          <p className="text-xs text-slate-600 mt-1 italic">
+                            “{c.notes}”
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                          {apptCount} {apptCount === 1 ? "turno" : "turnos"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => startEditClient(c)}
+                          className="text-slate-400 hover:text-blue-600 p-1.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                          title="Editar cliente"
+                          aria-label={`Editar a ${c.name}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClient(c.id)}
+                          className="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                          title="Eliminar cliente"
+                          aria-label={`Eliminar a ${c.name}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
