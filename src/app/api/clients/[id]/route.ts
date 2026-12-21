@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { clientSchema } from "@/lib/validators";
+import { normalizePhone } from "@/lib/scheduling";
 
 export async function PATCH(
   request: Request,
@@ -14,7 +15,7 @@ export async function PATCH(
 
   const { id } = await context.params;
   const existing = await prisma.client.findFirst({
-    where: { id, userId: session.userId },
+    where: { id, userId: session.userId, archived: false },
   });
 
   if (!existing) {
@@ -30,6 +31,11 @@ export async function PATCH(
     );
   }
 
+  const phone =
+    parsed.data.phone !== undefined ? parsed.data.phone?.trim() || null : undefined;
+  const phoneNormalized =
+    phone !== undefined ? (phone ? normalizePhone(phone) || null : null) : undefined;
+
   const client = await prisma.client.update({
     where: { id },
     data: {
@@ -37,9 +43,7 @@ export async function PATCH(
       ...(parsed.data.email !== undefined
         ? { email: parsed.data.email?.trim() || null }
         : {}),
-      ...(parsed.data.phone !== undefined
-        ? { phone: parsed.data.phone?.trim() || null }
-        : {}),
+      ...(phone !== undefined ? { phone, phoneNormalized } : {}),
       ...(parsed.data.notes !== undefined
         ? { notes: parsed.data.notes?.trim() || null }
         : {}),
@@ -60,13 +64,18 @@ export async function DELETE(
 
   const { id } = await context.params;
   const existing = await prisma.client.findFirst({
-    where: { id, userId: session.userId },
+    where: { id, userId: session.userId, archived: false },
   });
 
   if (!existing) {
     return NextResponse.json({ error: "Cliente no encontrado" }, { status: 404 });
   }
 
-  await prisma.client.delete({ where: { id } });
-  return NextResponse.json({ ok: true });
+  // Archivar para conservar historial de turnos y caja intactos
+  await prisma.client.update({
+    where: { id },
+    data: { archived: true },
+  });
+
+  return NextResponse.json({ ok: true, archived: true });
 }

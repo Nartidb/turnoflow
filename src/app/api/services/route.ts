@@ -10,7 +10,7 @@ export async function GET() {
   }
 
   const services = await prisma.service.findMany({
-    where: { userId: session.userId },
+    where: { userId: session.userId, archived: false },
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { appointments: true } },

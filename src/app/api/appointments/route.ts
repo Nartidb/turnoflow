@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { appointmentCreateSchema } from "@/lib/validators";
-import { hasTimeOverlap } from "@/lib/scheduling";
+import {
+  getLocalDateStr,
+  getZonedDayBoundsUtc,
+  hasTimeOverlap,
+} from "@/lib/scheduling";
 
 export async function GET(request: Request) {
-  const session = await getSession();
-  if (!session) {
+  const user = await getCurrentUser();
+  if (!user) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
@@ -16,7 +20,7 @@ export async function GET(request: Request) {
 
   const appointments = await prisma.appointment.findMany({
     where: {
-      userId: session.userId,
+      userId: user.id,
       ...(status && status !== "ALL" ? { status } : {}),
       ...(paymentStatus && paymentStatus !== "ALL" ? { paymentStatus } : {}),
     },
@@ -31,8 +35,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await getSession();
-  if (!session) {
+  const user = await getCurrentUser();
+  if (!user) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
@@ -47,10 +51,10 @@ export async function POST(request: Request) {
 
   const [service, client] = await Promise.all([
     prisma.service.findFirst({
-      where: { id: parsed.data.serviceId, userId: session.userId },
+      where: { id: parsed.data.serviceId, userId: user.id, archived: false },
     }),
     prisma.client.findFirst({
-      where: { id: parsed.data.clientId, userId: session.userId },
+      where: { id: parsed.data.clientId, userId: user.id, archived: false },
     }),
   ]);
 
@@ -64,15 +68,12 @@ export async function POST(request: Request) {
   const startTime = new Date(parsed.data.startTime);
   const endTime = new Date(startTime.getTime() + service.durationMin * 60_000);
 
-  // Verificar superposición con otros turnos activos del profesional
-  const dayStart = new Date(startTime);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(startTime);
-  dayEnd.setHours(23, 59, 59, 999);
+  const dateStr = getLocalDateStr(startTime, user.timezone);
+  const { dayStart, dayEnd } = getZonedDayBoundsUtc(dateStr, user.timezone);
 
   const sameDayAppointments = await prisma.appointment.findMany({
     where: {
-      userId: session.userId,
+      userId: user.id,
       status: { not: "CANCELLED" },
       startTime: { gte: dayStart, lte: dayEnd },
     },
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
 
   const appointment = await prisma.appointment.create({
     data: {
-      userId: session.userId,
+      userId: user.id,
       serviceId: service.id,
       clientId: client.id,
       startTime,

@@ -16,6 +16,7 @@ model User {
   slug          String        @unique
   profession    String        @default("Servicios Profesionales")
   currency      String        @default("ARS")
+  timezone      String        @default("America/Argentina/Buenos_Aires")
   workStartHour Int           @default(9)
   workEndHour   Int           @default(19)
   workDays      String        @default("1,2,3,4,5,6")
@@ -36,29 +37,33 @@ model Service {
   priceCents   Int
   color        String        @default("#2563eb")
   active       Boolean       @default(true)
+  archived     Boolean       @default(false)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   appointments Appointment[]
 
-  @@index([userId])
+  @@index([userId, archived])
 }
 
 model Client {
-  id           String        @id @default(cuid())
-  userId       String
-  name         String
-  email        String?
-  phone        String?
-  notes        String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  userId          String
+  name            String
+  email           String?
+  phone           String?
+  phoneNormalized String?
+  notes           String?
+  archived        Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  appointments Appointment[]
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments    Appointment[]
 
-  @@index([userId])
+  @@index([userId, archived])
+  @@index([userId, phoneNormalized])
 }
 
 model Appointment {
@@ -77,8 +82,8 @@ model Appointment {
   updatedAt     DateTime @updatedAt
 
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  service       Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  service       Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
 
   @@index([userId, startTime])
   @@index([serviceId])

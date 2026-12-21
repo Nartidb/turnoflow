@@ -33,9 +33,31 @@ export async function PATCH(request: Request) {
     );
   }
 
+  if (parsed.data.slug && parsed.data.slug !== user.slug) {
+    const slugTaken = await prisma.user.findUnique({
+      where: { slug: parsed.data.slug },
+      select: { id: true },
+    });
+    if (slugTaken && slugTaken.id !== user.id) {
+      return NextResponse.json(
+        { error: "Ese enlace público ya está en uso por otro negocio" },
+        { status: 409 }
+      );
+    }
+  }
+
   const updated = await prisma.user.update({
     where: { id: user.id },
-    data: parsed.data,
+    data: {
+      businessName: parsed.data.businessName,
+      profession: parsed.data.profession,
+      currency: parsed.data.currency,
+      workStartHour: parsed.data.workStartHour,
+      workEndHour: parsed.data.workEndHour,
+      workDays: parsed.data.workDays,
+      ...(parsed.data.slug ? { slug: parsed.data.slug } : {}),
+      ...(parsed.data.timezone ? { timezone: parsed.data.timezone } : {}),
+    },
     select: {
       id: true,
       name: true,
@@ -44,6 +66,7 @@ export async function PATCH(request: Request) {
       slug: true,
       profession: true,
       currency: true,
+      timezone: true,
       workStartHour: true,
       workEndHour: true,
       workDays: true,

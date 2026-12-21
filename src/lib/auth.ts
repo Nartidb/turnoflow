@@ -75,6 +75,7 @@ export async function getCurrentUser() {
       slug: true,
       profession: true,
       currency: true,
+      timezone: true,
       workStartHour: true,
       workEndHour: true,
       workDays: true,

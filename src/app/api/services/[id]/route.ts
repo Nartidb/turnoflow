@@ -14,7 +14,7 @@ export async function PATCH(
 
   const { id } = await context.params;
   const existing = await prisma.service.findFirst({
-    where: { id, userId: session.userId },
+    where: { id, userId: session.userId, archived: false },
   });
 
   if (!existing) {
@@ -62,13 +62,18 @@ export async function DELETE(
 
   const { id } = await context.params;
   const existing = await prisma.service.findFirst({
-    where: { id, userId: session.userId },
+    where: { id, userId: session.userId, archived: false },
   });
 
   if (!existing) {
     return NextResponse.json({ error: "Servicio no encontrado" }, { status: 404 });
   }
 
-  await prisma.service.delete({ where: { id } });
-  return NextResponse.json({ ok: true });
+  // Archivar en lugar de borrar en cascada para preservar historial de turnos e ingresos
+  await prisma.service.update({
+    where: { id },
+    data: { archived: true, active: false },
+  });
+
+  return NextResponse.json({ ok: true, archived: true });
 }

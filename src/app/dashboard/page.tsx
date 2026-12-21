@@ -13,12 +13,12 @@ export default async function DashboardPage() {
 
   const [services, clients, appointments] = await Promise.all([
     prisma.service.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, archived: false },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { appointments: true } } },
     }),
     prisma.client.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, archived: false },
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { appointments: true } } },
     }),

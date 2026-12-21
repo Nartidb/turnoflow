@@ -17,11 +17,12 @@ export default async function PublicBookPage(context: {
       slug: true,
       profession: true,
       currency: true,
+      timezone: true,
       workStartHour: true,
       workEndHour: true,
       workDays: true,
       services: {
-        where: { active: true },
+        where: { active: true, archived: false },
         orderBy: { priceCents: "asc" },
       },
     },

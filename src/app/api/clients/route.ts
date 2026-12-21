@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { clientSchema } from "@/lib/validators";
+import { normalizePhone } from "@/lib/scheduling";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
   const clients = await prisma.client.findMany({
     where: {
       userId: session.userId,
+      archived: false,
       ...(query
         ? {
             OR: [
@@ -49,12 +51,16 @@ export async function POST(request: Request) {
     );
   }
 
+  const phone = parsed.data.phone?.trim() || null;
+  const phoneNormalized = phone ? normalizePhone(phone) || null : null;
+
   const client = await prisma.client.create({
     data: {
       userId: session.userId,
       name: parsed.data.name.trim(),
       email: parsed.data.email?.trim() || null,
-      phone: parsed.data.phone?.trim() || null,
+      phone,
+      phoneNormalized,
       notes: parsed.data.notes?.trim() || null,
     },
   });
