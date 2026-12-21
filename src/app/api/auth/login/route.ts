@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie } from "@/lib/auth";
 import { loginSchema } from "@/lib/validators";
+import { DEMO_EMAIL, ensureDemoBusiness } from "@/lib/ensure-demo";
 
 export async function POST(request: Request) {
   try {
@@ -17,6 +18,10 @@ export async function POST(request: Request) {
     }
 
     const normalizedEmail = parsed.data.email.toLowerCase().trim();
+    if (normalizedEmail === DEMO_EMAIL) {
+      await ensureDemoBusiness();
+    }
+
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
     });

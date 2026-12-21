@@ -5,7 +5,9 @@
   "description": "SaaS multi-rubro para gestión de turnos, clientes y cobros para profesionales independientes y PyMEs.",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
+    "vercel-build": "prisma generate && prisma db push && next build",
+    "postinstall": "prisma generate",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { DEMO_SLUG, ensureDemoBusiness } from "@/lib/ensure-demo";
 import PublicBookingClient from "@/components/PublicBookingClient";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,10 @@ export default async function PublicBookPage(context: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await context.params;
+
+  if (slug === DEMO_SLUG) {
+    await ensureDemoBusiness();
+  }
 
   const business = await prisma.user.findUnique({
     where: { slug },

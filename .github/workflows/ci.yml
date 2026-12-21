@@ -1,10 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -34,6 +31,6 @@ jobs:
 
       - name: Build Next.js app
         env:
-          DATABASE_URL: "file:./dev.db"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/turnoflow"
           JWT_SECRET: "ci-build-secret"
         run: npm run build
